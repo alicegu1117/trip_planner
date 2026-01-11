@@ -7,6 +7,7 @@ import { getAllItinerariesFromLocalStorage } from "@/lib/storage";
 import SearchBar from "@/components/SearchBar";
 import ItineraryDisplay from "@/components/ItineraryDisplay";
 import GoogleMap from "@/components/GoogleMap";
+import ExportPDF from "@/components/ExportPDF";
 import SaveItinerary from "@/components/SaveItinerary";
 import SavedItinerariesList from "@/components/SavedItinerariesList";
 
@@ -53,8 +54,15 @@ export default function Home() {
               <div className="lg:col-span-2 space-y-6">
                 <ItineraryDisplay itinerary={currentItinerary} selectedDay={selectedDay} onDaySelect={setSelectedDay} />
                 <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Save Your Itinerary</h3>
-                  <SaveItinerary itinerary={currentItinerary} onSaved={loadSavedItineraries} />
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Save & Export</h3>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <div className="flex-1">
+                      <SaveItinerary itinerary={currentItinerary} onSaved={loadSavedItineraries} />
+                    </div>
+                    <div className="flex-1">
+                      <ExportPDF itinerary={currentItinerary} />
+                    </div>
+                  </div>
                 </div>
               </div>
 

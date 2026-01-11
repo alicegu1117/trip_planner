@@ -116,7 +116,9 @@ export default function GoogleMap({ itinerary, selectedDay }: GoogleMapProps) {
 
     Promise.all(geocodePromises).then((results) => {
       // Check if this render is still current
-      if (renderId !== renderIdRef.current) return;
+      if (renderId !== renderIdRef.current) {
+        return;
+      }
 
       const geocodedLocations = results.filter((r): r is NonNullable<typeof r> => r !== null);
       if (geocodedLocations.length === 0) return;
@@ -128,12 +130,47 @@ export default function GoogleMap({ itinerary, selectedDay }: GoogleMapProps) {
       const bounds = new window.google.maps.LatLngBounds();
       geocodedLocations.forEach(loc => bounds.extend(loc.position));
 
-      // Create markers in order
-      geocodedLocations.forEach((loc) => {
+      // Helper function to offset overlapping markers
+      const getOffsetPosition = (position: any, index: number, allLocations: typeof geocodedLocations) => {
+        // Check how many previous markers are at a very similar position
+        let overlapCount = 0;
+        const threshold = 0.0005; // About 50 meters
+        
+        for (let i = 0; i < index; i++) {
+          const otherPos = allLocations[i].position;
+          const latDiff = Math.abs(position.lat() - otherPos.lat());
+          const lngDiff = Math.abs(position.lng() - otherPos.lng());
+          
+          if (latDiff < threshold && lngDiff < threshold) {
+            overlapCount++;
+          }
+        }
+        
+        if (overlapCount === 0) {
+          return position;
+        }
+        
+        // Apply offset in a spiral pattern
+        const angle = (overlapCount * 60) * (Math.PI / 180); // 60 degrees per overlap
+        const offsetDistance = 0.0003 * overlapCount; // Increase distance for each overlap
+        const newLat = position.lat() + offsetDistance * Math.cos(angle);
+        const newLng = position.lng() + offsetDistance * Math.sin(angle);
+        
+        return new window.google.maps.LatLng(newLat, newLng);
+      };
+
+      // Create markers in order and track adjusted positions for bounds
+      const adjustedPositions: any[] = [];
+      
+      geocodedLocations.forEach((loc, idx) => {
+        const adjustedPosition = getOffsetPosition(loc.position, idx, geocodedLocations);
+        adjustedPositions.push(adjustedPosition);
+        
         const marker = new window.google.maps.Marker({
-          position: loc.position,
+          position: adjustedPosition,
           map: googleMapRef.current,
           title: loc.activity.title,
+          zIndex: 1000 - loc.index, // Higher index = lower zIndex, so marker 1 is on top
           label: {
             text: String(loc.index + 1),
             color: "white",
@@ -181,8 +218,23 @@ export default function GoogleMap({ itinerary, selectedDay }: GoogleMapProps) {
         polylineRef.current.setMap(googleMapRef.current);
       }
 
-      // Fit map to show all markers with padding
-      googleMapRef.current.fitBounds(bounds, { padding: 60 });
+      // Recalculate bounds to include all adjusted marker positions
+      const finalBounds = new window.google.maps.LatLngBounds();
+      adjustedPositions.forEach(pos => finalBounds.extend(pos));
+      // Also include original positions to ensure route is visible
+      geocodedLocations.forEach(loc => finalBounds.extend(loc.position));
+
+      // Fit map to show all markers with generous padding
+      googleMapRef.current.fitBounds(finalBounds, { padding: 100 });
+      
+      // Immediately set max zoom to prevent over-zooming
+      // Use setTimeout to ensure fitBounds completes first
+      setTimeout(() => {
+        const currentZoom = googleMapRef.current.getZoom();
+        if (currentZoom > 14) {
+          googleMapRef.current.setZoom(14);
+        }
+      }, 100);
     });
   };
 
@@ -339,8 +391,16 @@ export default function GoogleMap({ itinerary, selectedDay }: GoogleMapProps) {
         polylineRef.current.setMap(googleMapRef.current);
       }
 
-      // Fit map to show all markers with padding
-      googleMapRef.current.fitBounds(bounds, { padding: 60 });
+      // Fit map to show all markers with generous padding
+      googleMapRef.current.fitBounds(bounds, { padding: 100 });
+      
+      // Immediately set max zoom to prevent over-zooming
+      setTimeout(() => {
+        const currentZoom = googleMapRef.current.getZoom();
+        if (currentZoom > 13) {
+          googleMapRef.current.setZoom(13);
+        }
+      }, 100);
     });
   };
 
